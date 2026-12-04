@@ -225,7 +225,7 @@ All settings are near the top of the two source files:
 | Debounce time | `DEBOUNCE_MS` in `src/main.cpp` | `20` ms |
 | Bluetooth name | `DEVICE_NAME` in `src/main.cpp` | `ForgeTech Pad Lite` |
 | Button / battery pins | `include/pins.h` | see [Wiring](#wiring) |
-| Battery calibration | `BATT_CAL` in `src/main.cpp` | `1.00` |
+| Battery calibration | `BATT_CAL` in `src/main.cpp` | `0.988` (calibrated on this unit: meter 3.30 V) |
 | Low-battery warning level | `BATT_LOW_PCT` in `src/main.cpp` | `20` % |
 | Battery check interval | `BATT_PERIOD_MS` in `src/main.cpp` | `5000` ms |
 | LiFePO4 voltage table | `LFP_MV[]` / `LFP_PCT[]` in `src/main.cpp` | see [Battery](#battery-lifepo4) |
@@ -243,7 +243,7 @@ buttons would need a different approach, such as several buttons on one ADC pin 
 | Mac says "firmware out of date" | Harmless. Forget the device and pair again so the Mac reads the new version. Do not try to update it. |
 | A button does nothing | Check that its second leg goes to GND. Use `status` in the Serial Monitor while pressing it. |
 | Board does not start / stuck in flashing mode | Right (GPIO9) or BOOT was held during power-up/RESET. Let go and press RESET. Make sure nothing is wired to GPIO2 or GPIO8. |
-| Auto-fire not working | 1) Flash the latest firmware: the Serial Monitor must show `firmware 1.6` (or newer) at start-up (older versions only fired while A was held). 2) LED must be **orange**. 3) Type `status` twice a second apart: `reports-sent` should climb by about 20 per second while auto-fire runs. 4) Watch button A in `joy.cpl` (Windows): it should blink. |
+| Auto-fire not working | 1) Flash the latest firmware: the Serial Monitor must show `firmware 1.6.1` (or newer) at start-up (older versions only fired while A was held). 2) LED must be **orange**. 3) Type `status` twice a second apart: `reports-sent` should climb by about 20 per second while auto-fire runs. 4) Watch button A in `joy.cpl` (Windows): it should blink. |
 | Battery shows 100 % all the time | Check the divider: `battery` should show the cell voltage (2500–3650 mV). "not detected" means GPIO4 reads below 1 V: check the 68 kΩ resistors and the wire to GPIO4. |
 | Battery % jumps around | Normal for LiFePO4 in its flat middle range. Fit the optional 100 nF capacitor from GPIO4 to GND. |
 | Battery % wrong compared to a multimeter | Set `BATT_CAL` (see [Battery](#battery-lifepo4)). |

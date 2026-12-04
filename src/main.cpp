@@ -8,7 +8,7 @@
 #include "pins.h"
 
 #define DEVICE_NAME "ForgeTech Pad Lite"
-#define FW_VERSION  "1.6"   // 1.6 = Right on GPIO9; 1.5 = battery sense on GPIO4; 1.4 = X/Y; 1.3 = ForgeTech branding; 1.2 = self-firing auto-fire
+#define FW_VERSION  "1.6.1" // 1.6.1 = battery calibrated (BATT_CAL 0.988); 1.6 = Right on GPIO9; 1.5 = battery sense on GPIO4; 1.4 = X/Y; 1.3 = ForgeTech branding; 1.2 = self-firing auto-fire
 BleGamepad gamepad(DEVICE_NAME, "ForgeTech", 100);
 
 const uint8_t  DEBOUNCE_MS     = 20;
@@ -62,7 +62,7 @@ uint32_t reportsSent = 0;   // shown by 'status' - should climb ~20/s while auto
 
 // ---------------------------------------------------------------- battery (LiFePO4)
 const float    BATT_DIVIDER   = 2.0f;    // 68k + 68k: cell voltage = 2 x GPIO4 voltage
-const float    BATT_CAL       = 1.00f;   // fine-tune: multimeter reading / 'battery' reading
+const float    BATT_CAL       = 0.988f;  // calibrated: meter 3.300 V / firmware 3.339 V. Re-tune: meter / 'battery' reading
 const uint16_t BATT_PERIOD_MS = 5000;    // read every 5 s
 const uint16_t BATT_NONE_MV   = 1000;    // below this nothing is connected (USB power only)
 const uint8_t  BATT_LOW_PCT   = 20;      // LED warns at or below this (20 % = 3.20 V; the ESP32-C3 needs >= 3.0 V)
