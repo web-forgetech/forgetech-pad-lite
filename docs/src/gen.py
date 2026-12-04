@@ -104,10 +104,10 @@ b += f'<path d="M{X0} {y+LO} H{ev["on"]} V{y+HI} H{ev["on"]+14} V{y+LO} H{ev["of
 # LED bars
 y = 130
 b += f'<rect x="{X0}" y="{y-6}" width="{ev["on"]-X0}" height="18" fill="#97C459"/>'
-b += f'<rect x="{ev["on"]}" y="{y-6}" width="{ev["off"]-ev["on"]}" height="18" fill="#EF9F27"/>'
+b += "".join(f'<rect x="{x}" y="{y-6}" width="8" height="18" fill="#97C459"/>' for x in range(ev["on"], ev["off"] - 7, 16))
 b += f'<rect x="{ev["off"]}" y="{y-6}" width="{X1-ev["off"]}" height="18" fill="#97C459"/>'
-b += f'<text class="ts" x="{(X0+ev["on"])/2}" y="{y+7}" text-anchor="middle">green</text>'
-b += f'<text class="ts" x="{(ev["on"]+ev["off"])/2}" y="{y+7}" text-anchor="middle">orange (auto-fire ON)</text>'
+b += f'<text class="ts" x="{(X0+ev["on"])/2}" y="{y+7}" text-anchor="middle">steady</text>'
+b += f'<text class="ts" x="{(ev["on"]+ev["off"])/2}" y="{y+36}" text-anchor="middle">fast blink in the battery colour (auto-fire ON)</text>'
 # finger on A
 y = 190
 b += f'<path d="M{X0} {y+LO} H{ev["hold"]} V{y+HI} H{ev["rel"]} V{y+LO} H{X1}" fill="none" stroke="#1D9E75" stroke-width="2"/>'

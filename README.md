@@ -35,7 +35,7 @@ Parallels at the same time.**
 - **Direction buttons act as the left analog stick** (full tilt, proper diagonals).
 - **Turbo / auto-fire on A**: A fires by itself 10 times a second; hold A to override with a steady press.
 - **Battery powered (LiFePO4)** with **battery level shown on the Mac / Windows**, measured on GPIO4.
-- **RGB status LED** shows pairing, connected, auto-fire and low-battery state.
+- **RGB status LED** whose **colour shows the battery level** (green / yellow / red), plus pairing and auto-fire state.
 - **Debounced inputs** (20 ms) so one press is always one press.
 - **Battery-friendly**: a Bluetooth report is sent only when something changes.
 - **Serial test mode**: press any button from the Serial Monitor without wiring anything.
@@ -121,11 +121,11 @@ not a real Xbox controller. Its firmware is changed only by flashing from Platfo
 
 | Situation | What A does |
 |---|---|
-| Turbo OFF (LED green) | Normal button: pressed while you hold it |
-| Turbo ON (LED orange), A not touched | **Fires by itself**: 10 presses per second (50 ms pressed / 50 ms released) |
+| Turbo OFF (LED steady) | Normal button: pressed while you hold it |
+| Turbo ON (LED blinking fast), A not touched | **Fires by itself**: 10 presses per second (50 ms pressed / 50 ms released) |
 | Turbo ON, you press and **hold A** | Auto-fire pauses, A is **held steadily** for as long as you hold it |
 | You release A (Turbo still ON) | Auto-fire **continues** |
-| Press Turbo again | Auto-fire **stops**, LED back to green |
+| Press Turbo again | Auto-fire **stops**, LED steady again |
 
 - Auto-fire works only on **A**. B, X, Y and the stick are never auto-fired.
 - Auto-fire is always **OFF after a restart**.
@@ -143,7 +143,7 @@ very start (on the charger) and the very end (below 3.0 V) are outside the ESP32
 1. Two **68 kΩ** resistors halve the cell voltage (cell + → 68 kΩ → GPIO4 → 68 kΩ → GND), so GPIO4 sees 1.25–1.83 V, inside the ADC's range.
 2. Every 5 seconds the firmware takes **16 readings** with Espressif's calibrated `analogReadMilliVolts()`, averages them and doubles the result.
 3. The voltage is turned into a percentage with a **LiFePO4 table** (below), and sent to the computer as the controller's **battery level**.
-4. At **20 % or less** (3.20 V) the status LED **flashes red** every second: charge soon. Below about 3.0 V (≈10 %) the board is out of spec and may reset or behave oddly.
+4. The status LED's **colour shows the level** (see [Status LED](#status-led)). At **20 % or less** (3.20 V) it turns **red and flashes** every second: charge soon. Below about 3.0 V (≈10 %) the board is out of spec and may reset or behave oddly.
 
 | Cell voltage | Charge (approx.) |
 |---|---|
@@ -169,10 +169,20 @@ very start (on the charger) and the very end (below 3.0 V) are outside the ESP32
 ## Status LED
 | LED | Meaning |
 |---|---|
-| Blue, blinking | waiting for a computer to pair/connect |
-| Green | connected, auto-fire OFF |
-| Orange | connected, auto-fire ON |
-| Red flash every second | battery at 20 % or less: charge soon |
+The LED's **colour is the battery level**; how it **blinks** shows what the pad is doing.
+
+| Colour | Battery |
+|---|---|
+| Green | above 50 % (also when no battery is fitted) |
+| Yellow | 21–50 % |
+| Red, flashing once a second | 20 % or less: charge soon |
+
+| Pattern | Meaning |
+|---|---|
+| Battery colour for 2 s after power-on | quick battery check at start-up |
+| Blue, blinking slowly | waiting for a computer to pair/connect |
+| Battery colour, steady | connected, auto-fire OFF |
+| Battery colour, blinking fast (4× per second) | connected, auto-fire ON |
 
 ## Build and flash
 The project uses **PlatformIO** (VS Code extension or CLI).
@@ -188,7 +198,7 @@ pio device monitor       # open the Serial Monitor (115200 baud)
 
 ## Pairing (Mac + Parallels)
 1. Flash the board. The LED starts **blinking blue**.
-2. On the **Mac**: System Settings → Bluetooth → connect **ForgeTech Pad Lite**. The LED turns **green**.
+2. On the **Mac**: System Settings → Bluetooth → connect **ForgeTech Pad Lite**. The LED shows the battery colour (green, yellow or red).
    *(If an older "Forgetech Pad Lite" or "Forgetech Pad Keys" (old spelling) is listed, click ⓘ → **Forget This Device** first.
    Older firmware versions used a different controller type and macOS may remember it.)*
 3. Start **Windows in Parallels**. Do **not** pair from inside Windows.
@@ -243,7 +253,7 @@ buttons would need a different approach, such as several buttons on one ADC pin 
 | Mac says "firmware out of date" | Harmless. Forget the device and pair again so the Mac reads the new version. Do not try to update it. |
 | A button does nothing | Check that its second leg goes to GND. Use `status` in the Serial Monitor while pressing it. |
 | Board does not start / stuck in flashing mode | Right (GPIO9) or BOOT was held during power-up/RESET. Let go and press RESET. Make sure nothing is wired to GPIO2 or GPIO8. |
-| Auto-fire not working | 1) Flash the latest firmware: the Serial Monitor must show `firmware 1.6.1` (or newer) at start-up (older versions only fired while A was held). 2) LED must be **orange**. 3) Type `status` twice a second apart: `reports-sent` should climb by about 20 per second while auto-fire runs. 4) Watch button A in `joy.cpl` (Windows): it should blink. |
+| Auto-fire not working | 1) Flash the latest firmware: the Serial Monitor must show `firmware 1.7` (or newer) at start-up (older versions only fired while A was held). 2) The LED must be **blinking fast** (auto-fire ON). 3) Type `status` twice a second apart: `reports-sent` should climb by about 20 per second while auto-fire runs. 4) Watch button A in `joy.cpl` (Windows): it should blink. |
 | Battery shows 100 % all the time | Check the divider: `battery` should show the cell voltage (2500–3650 mV). "not detected" means GPIO4 reads below 1 V: check the 68 kΩ resistors and the wire to GPIO4. |
 | Battery % jumps around | Normal for LiFePO4 in its flat middle range. Fit the optional 100 nF capacitor from GPIO4 to GND. |
 | Battery % wrong compared to a multimeter | Set `BATT_CAL` (see [Battery](#battery-lifepo4)). |

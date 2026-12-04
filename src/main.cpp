@@ -8,7 +8,7 @@
 #include "pins.h"
 
 #define DEVICE_NAME "ForgeTech Pad Lite"
-#define FW_VERSION  "1.6.1" // 1.6.1 = battery calibrated (BATT_CAL 0.988); 1.6 = Right on GPIO9; 1.5 = battery sense on GPIO4; 1.4 = X/Y; 1.3 = ForgeTech branding; 1.2 = self-firing auto-fire
+#define FW_VERSION  "1.7"   // 1.7 = LED colour shows battery level; 1.6.1 = battery calibrated (BATT_CAL 0.988); 1.6 = Right on GPIO9; 1.5 = battery sense on GPIO4; 1.4 = X/Y; 1.3 = ForgeTech branding; 1.2 = self-firing auto-fire
 BleGamepad gamepad(DEVICE_NAME, "ForgeTech", 100);
 
 const uint8_t  DEBOUNCE_MS     = 20;
@@ -65,7 +65,7 @@ const float    BATT_DIVIDER   = 2.0f;    // 68k + 68k: cell voltage = 2 x GPIO4 
 const float    BATT_CAL       = 0.988f;  // calibrated: meter 3.300 V / firmware 3.339 V. Re-tune: meter / 'battery' reading
 const uint16_t BATT_PERIOD_MS = 5000;    // read every 5 s
 const uint16_t BATT_NONE_MV   = 1000;    // below this nothing is connected (USB power only)
-const uint8_t  BATT_LOW_PCT   = 20;      // LED warns at or below this (20 % = 3.20 V; the ESP32-C3 needs >= 3.0 V)
+const uint8_t  BATT_LOW_PCT   = 20;      // LED red + flashing at or below this (20 % = 3.20 V; the ESP32-C3 needs >= 3.0 V)
 
 // Typical LiFePO4 resting voltage -> charge. The curve is flat between ~80 % and ~20 %,
 // so readings there are rough estimates; near full and near empty they are reliable.
@@ -104,16 +104,28 @@ void printBattery() {
 
 bool battLow() { return battPresent && battPct <= BATT_LOW_PCT; }
 
-// RGB status: blue blink = waiting to pair, green = connected, orange = connected + auto-fire on A,
-// red flash every second = battery low (<= 20 %)
+// RGB status LED - colour shows the battery level:
+//   green = above 50 %, yellow = 21-50 %, red flashing (1 s) = 20 % or less (charge soon)
+//   first 2 s after power-on: battery colour (quick battery check)
+//   waiting to pair: blue blink;  auto-fire ON: fast blink in the battery colour
+void ledBatteryColour(uint8_t& r, uint8_t& g, uint8_t& b) {
+  if (!battPresent || battPct > 50)   { r = 0;  g = 20; b = 0; }   // green (also when no battery fitted)
+  else if (battPct > BATT_LOW_PCT)    { r = 20; g = 14; b = 0; }   // yellow
+  else                                { r = 20; g = 0;  b = 0; }   // red
+}
+
 void statusLed(bool connected) {
   static uint32_t t = 0;
-  static bool on = false;
-  if (millis() - t < (connected ? 100 : 500)) return;
-  t = millis();
-  if (battLow() && (millis() / 500) % 2) { rgbLedWrite(PIN_RGB, 20, 0, 0); return; }
-  if (connected) rgbLedWrite(PIN_RGB, turbo ? 20 : 0, turbo ? 6 : 20, 0);
-  else { on = !on; rgbLedWrite(PIN_RGB, 0, 0, on ? 20 : 0); }
+  uint32_t now = millis();
+  if (now - t < 50) return;
+  t = now;
+  uint8_t r, g, b;
+  ledBatteryColour(r, g, b);
+  if (now < 2000) { rgbLedWrite(PIN_RGB, r, g, b); return; }               // start-up battery check
+  if (!connected) { rgbLedWrite(PIN_RGB, 0, 0, (now / 500) % 2 ? 20 : 0); return; }
+  bool off = (battLow() && (now / 500) % 2)      // low battery: red flashes once a second
+          || (turbo && (now / 125) % 2);          // auto-fire: fast blink (4 per second)
+  off ? rgbLedWrite(PIN_RGB, 0, 0, 0) : rgbLedWrite(PIN_RGB, r, g, b);
 }
 
 // Direction buttons -> Xbox LEFT analog stick (full tilt; opposite directions cancel out).
