@@ -13,7 +13,8 @@
 #define PIN_UP      0
 #define PIN_DOWN    1
 #define PIN_LEFT    3
-#define PIN_RIGHT   19   // native USB D+ pin used as GPIO (moved from GPIO4 to free an ADC pin)
+#define PIN_RIGHT   9    // GPIO9 = boot strapping pin (also the onboard BOOT button, which now acts as Right).
+                         // Don't hold Right while pressing RESET or powering on, or the board starts in flash mode.
 
 // Turbo button: GPIO7 -> GND (not a strapping pin, safe at boot)
 //   each press = auto-fire on/off (A fires by itself; holding A = steady hold)

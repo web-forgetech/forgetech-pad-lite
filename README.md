@@ -75,7 +75,7 @@ Every button has **two legs**: one leg goes to its **GPIO pin**, the other leg g
 | Up | GPIO0 | left header, pin 9 |
 | Down | GPIO1 | left header, pin 10 |
 | Left | GPIO3 | left header, pin 5 |
-| Right | GPIO19 | right header, pin 14 (native USB D+ pin, see note below) |
+| Right | GPIO9 | right header, pin 5 (boot strapping pin, see note below) |
 | A | GPIO5 | right header, pin 10 |
 | B | GPIO6 | right header, pin 9 |
 | X | GPIO10 | left header, pin 11 |
@@ -90,11 +90,12 @@ Every button has **two legs**: one leg goes to its **GPIO pin**, the other leg g
 pin reads LOW = pressed.
 
 **Pins kept free on purpose:**
-- **GPIO2, GPIO8, GPIO9** are *strapping pins*: they decide how the chip boots. A button held on them during power-up can stop the board from starting normally.
+- **GPIO2, GPIO8, GPIO9** are *strapping pins*: they decide how the chip boots. GPIO2 and GPIO8 stay unused.
+- **GPIO9 is used for Right.** It is also the board's onboard **BOOT** button, so pressing BOOT acts as Right. **Don't hold Right (or BOOT) while pressing RESET or powering on**: the board then starts in flash (download) mode instead of running. Nothing is damaged; let go and press RESET. Pressing Right while the pad is running is completely safe.
 - **GPIO20, GPIO21** are used by the CH340K chip for USB upload and the Serial Monitor.
-- **GPIO18** (Y) and **GPIO19** (Right) are the native USB D- and D+ pins. Using them as buttons turns off the board's second USB port ("ESP32-C3 USB"). Upload and the Serial Monitor go through the **COM** (CH340K) port, which is not affected.
+- **GPIO18** (Y) is the native USB D- pin. Using it as a button turns off the board's second USB port ("ESP32-C3 USB"). Upload and the Serial Monitor go through the **COM** (CH340K) port, which is not affected.
 - **GPIO4** is used for battery sensing because it is one of the ADC1 pins (GPIO0–GPIO4), the pins that measure voltage reliably.
-- **No safe GPIO is left free** in this version (see [Customising](#customising)).
+- **GPIO19** is still free for one more button (see [Customising](#customising)).
 
 ## How it works
 ![Firmware main loop](docs/firmware-flow.png)
@@ -229,10 +230,9 @@ All settings are near the top of the two source files:
 | Battery check interval | `BATT_PERIOD_MS` in `src/main.cpp` | `5000` ms |
 | LiFePO4 voltage table | `LFP_MV[]` / `LFP_PCT[]` in `src/main.cpp` | see [Battery](#battery-lifepo4) |
 
-**Adding more buttons (e.g. Start, LB, RB):** every safe GPIO is now in use. The remaining pins are GPIO2/GPIO9
-(boot strapping pins: a button held during power-up stops the board starting normally) and GPIO20/GPIO21 (the
-USB-serial link used for uploading). More buttons would need a different approach, such as several buttons on one
-ADC pin through a resistor ladder, or an I/O expander. In this library's Xbox mode, `BUTTON_5` = LB, `BUTTON_6` = RB,
+**Adding more buttons (e.g. Start, LB, RB):** **GPIO19** is still free (native USB D+ pin; usable as a button like GPIO18).
+Beyond that only GPIO2 (strapping pin) and GPIO20/GPIO21 (the USB-serial link used for uploading) remain, so more
+buttons would need a different approach, such as several buttons on one ADC pin through a resistor ladder, or an I/O expander. In this library's Xbox mode, `BUTTON_5` = LB, `BUTTON_6` = RB,
 `BUTTON_9` = View/Select, `BUTTON_10` = Menu/Start.
 
 ## Troubleshooting
@@ -242,12 +242,12 @@ ADC pin through a resistor ladder, or an I/O expander. In this library's Xbox mo
 | Works on Mac, not in Windows | Pair with the **Mac**, not inside Windows. Check Parallels 18+ and Windows 10+. Look for "Virtual Xbox Controller" in Devices and Printers. |
 | Mac says "firmware out of date" | Harmless. Forget the device and pair again so the Mac reads the new version. Do not try to update it. |
 | A button does nothing | Check that its second leg goes to GND. Use `status` in the Serial Monitor while pressing it. |
-| Board does not start / stuck in flashing mode | Make sure nothing is wired to GPIO2, GPIO8 or GPIO9. |
-| Auto-fire not working | 1) Flash the latest firmware: the Serial Monitor must show `firmware 1.5` (or newer) at start-up (older versions only fired while A was held). 2) LED must be **orange**. 3) Type `status` twice a second apart: `reports-sent` should climb by about 20 per second while auto-fire runs. 4) Watch button A in `joy.cpl` (Windows): it should blink. |
+| Board does not start / stuck in flashing mode | Right (GPIO9) or BOOT was held during power-up/RESET. Let go and press RESET. Make sure nothing is wired to GPIO2 or GPIO8. |
+| Auto-fire not working | 1) Flash the latest firmware: the Serial Monitor must show `firmware 1.6` (or newer) at start-up (older versions only fired while A was held). 2) LED must be **orange**. 3) Type `status` twice a second apart: `reports-sent` should climb by about 20 per second while auto-fire runs. 4) Watch button A in `joy.cpl` (Windows): it should blink. |
 | Battery shows 100 % all the time | Check the divider: `battery` should show the cell voltage (2500–3650 mV). "not detected" means GPIO4 reads below 1 V: check the 68 kΩ resistors and the wire to GPIO4. |
 | Battery % jumps around | Normal for LiFePO4 in its flat middle range. Fit the optional 100 nF capacitor from GPIO4 to GND. |
 | Battery % wrong compared to a multimeter | Set `BATT_CAL` (see [Battery](#battery-lifepo4)). |
-| Right button does nothing | Right moved to **GPIO19** in firmware 1.5 (GPIO4 is now battery sense). Move the wire. |
+| Right button does nothing | Right is on **GPIO9** from firmware 1.6 (GPIO4 is battery sense). Check the wire goes to GPIO9 and its other leg to GND. |
 | Upload fails | Use the **COM** USB port; close the Serial Monitor before uploading. |
 
 ## Project files

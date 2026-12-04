@@ -66,7 +66,7 @@ svg("system", 690, 316, "How the controller reaches macOS and Windows", b)
 b = '<rect x="60" y="50" width="560" height="250" rx="70" fill="#F1EFE8" stroke="#444441" stroke-width="1.2"/>'
 b += '<text class="th" x="340" y="82" text-anchor="middle">ForgeTech Pad Lite</text>'
 # direction cluster
-for (cx, cy, lab, gp) in [(190, 125, "Up", "GPIO0"), (190, 235, "Down", "GPIO1"), (135, 180, "Left", "GPIO3"), (245, 180, "Right", "GPIO19")]:
+for (cx, cy, lab, gp) in [(190, 125, "Up", "GPIO0"), (190, 235, "Down", "GPIO1"), (135, 180, "Left", "GPIO3"), (245, 180, "Right", "GPIO9")]:
     b += f'<g class="teal"><circle cx="{cx}" cy="{cy}" r="25" stroke-width="0.8"/><text class="th" x="{cx}" y="{cy-5}" text-anchor="middle" dominant-baseline="central">{lab}</text><text class="ts" x="{cx}" y="{cy+11}" text-anchor="middle" dominant-baseline="central">{gp}</text></g>'
 b += '<text class="ts" x="190" y="184" text-anchor="middle">left stick</text>'
 # action buttons

@@ -8,7 +8,7 @@
 #include "pins.h"
 
 #define DEVICE_NAME "ForgeTech Pad Lite"
-#define FW_VERSION  "1.5"   // 1.5 = battery sense, Right on GPIO19; 1.4 = X/Y; 1.3 = ForgeTech branding; 1.2 = self-firing auto-fire
+#define FW_VERSION  "1.6"   // 1.6 = Right on GPIO9; 1.5 = battery sense on GPIO4; 1.4 = X/Y; 1.3 = ForgeTech branding; 1.2 = self-firing auto-fire
 BleGamepad gamepad(DEVICE_NAME, "ForgeTech", 100);
 
 const uint8_t  DEBOUNCE_MS     = 20;
