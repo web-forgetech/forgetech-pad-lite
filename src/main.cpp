@@ -1,4 +1,5 @@
 // ForgeTech Pad Lite - ESP32-C3 BLE Xbox controller: A/B/X/Y + left stick + auto-fire (turbo) on A
+// + LiFePO4 battery level (GPIO4, 68k/68k divider) reported to the computer
 // Emulates an Xbox Series X Wireless Controller (XInput, VID 0x045E / PID 0x0B13), so it works on
 // macOS (Game Controller framework), Windows, and Windows in Parallels (shared as "Virtual Xbox Controller").
 // Each input = physical button OR serial command (see README.md)
@@ -7,7 +8,7 @@
 #include "pins.h"
 
 #define DEVICE_NAME "ForgeTech Pad Lite"
-#define FW_VERSION  "1.4"   // 1.4 = X/Y buttons; 1.3 = ForgeTech branding; 1.2 = self-firing auto-fire
+#define FW_VERSION  "1.5"   // 1.5 = battery sense, Right on GPIO19; 1.4 = X/Y; 1.3 = ForgeTech branding; 1.2 = self-firing auto-fire
 BleGamepad gamepad(DEVICE_NAME, "ForgeTech", 100);
 
 const uint8_t  DEBOUNCE_MS     = 20;
@@ -59,12 +60,58 @@ void setTurbo(bool on) {
 
 uint32_t reportsSent = 0;   // shown by 'status' - should climb ~20/s while auto-fire is running
 
-// RGB status: blue blink = waiting to pair, green = connected, orange = connected + auto-fire on A
+// ---------------------------------------------------------------- battery (LiFePO4)
+const float    BATT_DIVIDER   = 2.0f;    // 68k + 68k: cell voltage = 2 x GPIO4 voltage
+const float    BATT_CAL       = 1.00f;   // fine-tune: multimeter reading / 'battery' reading
+const uint16_t BATT_PERIOD_MS = 5000;    // read every 5 s
+const uint16_t BATT_NONE_MV   = 1000;    // below this nothing is connected (USB power only)
+const uint8_t  BATT_LOW_PCT   = 20;      // LED warns at or below this (20 % = 3.20 V; the ESP32-C3 needs >= 3.0 V)
+
+// Typical LiFePO4 resting voltage -> charge. The curve is flat between ~80 % and ~20 %,
+// so readings there are rough estimates; near full and near empty they are reliable.
+const uint16_t LFP_MV[]  = {3400, 3350, 3320, 3300, 3270, 3260, 3250, 3220, 3200, 3000, 2500};
+const uint8_t  LFP_PCT[] = { 100,   90,   80,   70,   60,   50,   40,   30,   20,   10,    0};
+
+uint16_t battMv = 0;        // last cell voltage (mV), 0 = not read yet
+uint8_t  battPct = 100;
+bool     battPresent = false;
+
+uint8_t lfpPercent(uint16_t mv) {
+  if (mv >= LFP_MV[0]) return 100;
+  const uint8_t n = sizeof(LFP_MV) / sizeof(LFP_MV[0]);
+  for (uint8_t i = 1; i < n; i++)
+    if (mv >= LFP_MV[i])   // interpolate between table points i-1 and i
+      return LFP_PCT[i] + (uint32_t)(mv - LFP_MV[i]) * (LFP_PCT[i - 1] - LFP_PCT[i]) / (LFP_MV[i - 1] - LFP_MV[i]);
+  return 0;
+}
+
+void readBattery() {
+  uint32_t sum = 0;
+  for (uint8_t i = 0; i < 16; i++) sum += analogReadMilliVolts(PIN_BATT);   // average 16 samples
+  battMv = (uint16_t)(sum / 16 * BATT_DIVIDER * BATT_CAL);
+  battPresent = battMv >= BATT_NONE_MV;
+  uint8_t pct = battPresent ? lfpPercent(battMv) : 100;   // no battery: report full, no warning
+  if (pct != battPct) {
+    battPct = pct;
+    gamepad.setBatteryLevel(battPct);   // shown as the controller's battery level on Mac/Windows
+  }
+}
+
+void printBattery() {
+  if (battPresent) Serial.printf("battery: %u mV  ~%u %%%s\n", battMv, battPct, battPct <= BATT_LOW_PCT ? "  LOW" : "");
+  else Serial.printf("battery: not detected on GPIO4 (%u mV) - reporting 100 %%\n", battMv);
+}
+
+bool battLow() { return battPresent && battPct <= BATT_LOW_PCT; }
+
+// RGB status: blue blink = waiting to pair, green = connected, orange = connected + auto-fire on A,
+// red flash every second = battery low (<= 20 %)
 void statusLed(bool connected) {
   static uint32_t t = 0;
   static bool on = false;
   if (millis() - t < (connected ? 100 : 500)) return;
   t = millis();
+  if (battLow() && (millis() / 500) % 2) { rgbLedWrite(PIN_RGB, 20, 0, 0); return; }
   if (connected) rgbLedWrite(PIN_RGB, turbo ? 20 : 0, turbo ? 6 : 20, 0);
   else { on = !on; rgbLedWrite(PIN_RGB, 0, 0, on ? 20 : 0); }
 }
@@ -105,6 +152,7 @@ void printHelp() {
     "  turbo [on|off]       auto-fire: A fires by itself; hold A = steady hold (no argument = toggle)\n"
     "  reset                release everything\n"
     "  status               show what is pressed\n"
+    "  battery              show battery voltage and charge\n"
     "  names: a b x y (or 1-4), up down left right\n"
     "  example: turbo on   (then: press a / release a)"));
 }
@@ -114,6 +162,7 @@ void printStatus() {
                 gamepad.isConnected() ? "yes" : "no", turbo ? "on" : "off", (unsigned long)reportsSent);
   for (uint8_t i = 0; i < NUM_IN; i++) if (isPressed(inputs[i])) Serial.printf(" %s", inputs[i].name);
   Serial.println();
+  printBattery();
 }
 
 void handleCommand(char* line) {
@@ -126,6 +175,7 @@ void handleCommand(char* line) {
 
   if (!strcasecmp(cmd, "help") || !strcmp(cmd, "?")) printHelp();
   else if (!strcasecmp(cmd, "status")) printStatus();
+  else if (!strcasecmp(cmd, "battery")) { readBattery(); printBattery(); }
   else if (!strcasecmp(cmd, "turbo")) {
     if (!a1) setTurbo(!turbo);
     else if (!strcasecmp(a1, "on")) setTurbo(true);
@@ -168,6 +218,7 @@ void setup() {
   Serial.begin(115200);
   for (uint8_t i = 0; i < NUM_IN; i++) pinMode(inputs[i].btn.pin, INPUT_PULLUP);
   pinMode(PIN_TURBO, INPUT_PULLUP);
+  analogSetPinAttenuation(PIN_BATT, ADC_11db);   // GPIO4 range up to ~2.5 V (cell 3.65 V -> 1.83 V)
 
   BleGamepadConfiguration cfg;
   cfg.setGamepadMode(GamepadMode::XInputSeriesX);   // sets Xbox VID/PID, buttons, D-pad, sticks
@@ -176,7 +227,9 @@ void setup() {
   // macOS show "firmware out of date"). The ESP32 itself is NOT updated by this.
   cfg.setFirmwareRevision("5.23.5.0");
   gamepad.begin(&cfg);
+  readBattery();
   Serial.println("ForgeTech Pad Lite firmware " FW_VERSION " - BLE Xbox controller, pair as '" DEVICE_NAME "'");
+  printBattery();
   printHelp();
 }
 
@@ -187,6 +240,9 @@ void loop() {
   for (Input& in : inputs) in.btn.update();
   bool turboWasDown = turboBtn.stable;
   if (turboBtn.update() && !turboWasDown) setTurbo(!turbo);
+
+  static uint32_t lastBatt = 0;
+  if (millis() - lastBatt >= BATT_PERIOD_MS) { lastBatt = millis(); readBattery(); }
 
   static bool wasConnected = false;
   bool connected = gamepad.isConnected();

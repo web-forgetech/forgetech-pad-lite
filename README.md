@@ -18,13 +18,14 @@ Parallels at the same time.**
 4. [Wiring](#wiring)
 5. [How it works](#how-it-works)
 6. [Auto-fire (Turbo)](#auto-fire-turbo)
-7. [Status LED](#status-led)
-8. [Build and flash](#build-and-flash)
-9. [Pairing (Mac + Parallels)](#pairing-mac--parallels)
-10. [Testing without buttons (Serial Monitor)](#testing-without-buttons-serial-monitor)
-11. [Customising](#customising)
-12. [Troubleshooting](#troubleshooting)
-13. [Project files](#project-files)
+7. [Battery (LiFePO4)](#battery-lifepo4)
+8. [Status LED](#status-led)
+9. [Build and flash](#build-and-flash)
+10. [Pairing (Mac + Parallels)](#pairing-mac--parallels)
+11. [Testing without buttons (Serial Monitor)](#testing-without-buttons-serial-monitor)
+12. [Customising](#customising)
+13. [Troubleshooting](#troubleshooting)
+14. [Project files](#project-files)
 
 ---
 
@@ -33,7 +34,8 @@ Parallels at the same time.**
 - **Works inside Parallels**: pair once with the Mac, Windows gets it automatically as a *Virtual Xbox Controller*.
 - **Direction buttons act as the left analog stick** (full tilt, proper diagonals).
 - **Turbo / auto-fire on A**: A fires by itself 10 times a second; hold A to override with a steady press.
-- **RGB status LED** shows pairing, connected, and auto-fire state.
+- **Battery powered (LiFePO4)** with **battery level shown on the Mac / Windows**, measured on GPIO4.
+- **RGB status LED** shows pairing, connected, auto-fire and low-battery state.
 - **Debounced inputs** (20 ms) so one press is always one press.
 - **Battery-friendly**: a Bluetooth report is sent only when something changes.
 - **Serial test mode**: press any button from the Serial Monitor without wiring anything.
@@ -43,10 +45,13 @@ Parallels at the same time.**
 |---|---|---|
 | 1 | ESP32-C3-MINI-1 dev board | the version with CH340K USB-serial, RGB LED on GPIO8 |
 | 9 | Push buttons (tactile switch, e.g. 6×6 mm) | Up, Down, Left, Right, A, B, X, Y, Turbo |
+| 1 | LiFePO4 cell (1S, 3.2 V nominal) | powers the board through the **3V3 pin** |
+| 2 | 68 kΩ resistors | battery-sense voltage divider |
+| 1 | 100 nF capacitor (optional) | GPIO4 to GND, steadies the battery reading |
 | – | Hook-up wire | one wire per button + a shared GND wire |
-| 1 | USB cable | for flashing and power |
+| 1 | USB cable | for flashing (and power when no battery is fitted) |
 
-No resistors are needed: the ESP32's internal pull-up resistors are used.
+The buttons need no resistors: the ESP32's internal pull-up resistors are used.
 
 ## Controller layout
 ![Controller layout](docs/layout.png)
@@ -70,13 +75,15 @@ Every button has **two legs**: one leg goes to its **GPIO pin**, the other leg g
 | Up | GPIO0 | left header, pin 9 |
 | Down | GPIO1 | left header, pin 10 |
 | Left | GPIO3 | left header, pin 5 |
-| Right | GPIO4 | right header, pin 11 |
+| Right | GPIO19 | right header, pin 14 (native USB D+ pin, see note below) |
 | A | GPIO5 | right header, pin 10 |
 | B | GPIO6 | right header, pin 9 |
 | X | GPIO10 | left header, pin 11 |
 | Y | GPIO18 | right header, pin 13 (native USB D- pin, see note below) |
 | Turbo | GPIO7 | right header, pin 8 |
 | GND (all buttons) | GND | left pin 15 / right pin 15 (any GND works) |
+| Battery sense | GPIO4 | right header, pin 11 (middle of the 68 kΩ / 68 kΩ divider) |
+| Battery + | 3V3 | left header, pin 2 |
 | Status LED | GPIO8 | onboard RGB LED, nothing to wire |
 
 **How a button is read:** the pin is held HIGH by the internal pull-up. Pressing the button connects it to GND, so the
@@ -85,16 +92,18 @@ pin reads LOW = pressed.
 **Pins kept free on purpose:**
 - **GPIO2, GPIO8, GPIO9** are *strapping pins*: they decide how the chip boots. A button held on them during power-up can stop the board from starting normally.
 - **GPIO20, GPIO21** are used by the CH340K chip for USB upload and the Serial Monitor.
-- **GPIO18** (used for Y) is the native USB D- pin. Using it as a button turns off the board's second USB port ("ESP32-C3 USB"). Upload and the Serial Monitor go through the **COM** (CH340K) port, which is not affected.
-- **GPIO19** is still free for one more button (see [Customising](#customising)).
+- **GPIO18** (Y) and **GPIO19** (Right) are the native USB D- and D+ pins. Using them as buttons turns off the board's second USB port ("ESP32-C3 USB"). Upload and the Serial Monitor go through the **COM** (CH340K) port, which is not affected.
+- **GPIO4** is used for battery sensing because it is one of the ADC1 pins (GPIO0–GPIO4), the pins that measure voltage reliably.
+- **No safe GPIO is left free** in this version (see [Customising](#customising)).
 
 ## How it works
 ![Firmware main loop](docs/firmware-flow.png)
 
-1. **Start-up:** all button pins get their pull-ups switched on. Bluetooth starts and advertises as **"ForgeTech Pad Lite"**
+1. **Start-up:** all button pins get their pull-ups switched on and the battery is read once. Bluetooth starts and advertises as **"ForgeTech Pad Lite"**
    using the Xbox Series X profile (Microsoft's VID `0x045E` / PID `0x0B13`). That ID is why macOS and Windows load their
    built-in Xbox support.
 2. **Read buttons:** every 5 ms each pin is read. A change only counts once the pin has been stable for 20 ms (debounce).
+   Every 5 seconds the battery is measured as well (see [Battery](#battery-lifepo4)).
 3. **Turbo button:** each press toggles auto-fire on or off.
 4. **Connected?** Until a computer connects, the LED blinks blue and nothing is sent.
 5. **Work out the controller state:**
@@ -121,12 +130,48 @@ not a real Xbox controller. Its firmware is changed only by flashing from Platfo
 - Auto-fire is always **OFF after a restart**.
 - Auto-fire only runs while a computer is connected.
 
+## Battery (LiFePO4)
+![Power and battery sense](docs/battery.png)
+
+The pad runs from **one LiFePO4 cell connected straight to the 3V3 pin** (no regulator). Espressif specifies the
+ESP32-C3 for a **3.0–3.6 V** supply. A LiFePO4 cell spends almost all of its capacity at 3.2–3.3 V, inside that range,
+which is why it can power the board directly. Its full range is wider (2.5 V empty to 3.65 V just charged), so the
+very start (on the charger) and the very end (below 3.0 V) are outside the ESP32-C3's range.
+
+**How the level is measured:**
+1. Two **68 kΩ** resistors halve the cell voltage (cell + → 68 kΩ → GPIO4 → 68 kΩ → GND), so GPIO4 sees 1.25–1.83 V, inside the ADC's range.
+2. Every 5 seconds the firmware takes **16 readings** with Espressif's calibrated `analogReadMilliVolts()`, averages them and doubles the result.
+3. The voltage is turned into a percentage with a **LiFePO4 table** (below), and sent to the computer as the controller's **battery level**.
+4. At **20 % or less** (3.20 V) the status LED **flashes red** every second: charge soon. Below about 3.0 V (≈10 %) the board is out of spec and may reset or behave oddly.
+
+| Cell voltage | Charge (approx.) |
+|---|---|
+| 3.40 V or more | 100 % |
+| 3.35 V | 90 % |
+| 3.30 V | 70 % |
+| 3.26 V | 50 % |
+| 3.22 V | 30 % |
+| 3.20 V | 20 % (LED starts warning) |
+| 3.00 V | 10 % (ESP32-C3 minimum supply) |
+| 2.50 V | 0 % |
+
+**Limits to know:**
+- LiFePO4 has a very **flat voltage curve**: between about 80 % and 20 % the voltage barely changes, so the percentage there is only an estimate. Near full and near empty it is reliable.
+- The table is a typical **resting** curve. While Bluetooth is busy the voltage dips slightly, so the reading can show a little lower than the true charge.
+- If nothing is connected to GPIO4 (below 1.0 V, e.g. running on USB only), the pad reports **100 %** and gives no warning.
+- **Do not** power the pad from the board's **5V pin** with this cell, and **do not run the pad while the cell is on its charger**: a cell on charge can sit above 3.6 V, the ESP32-C3's maximum supply voltage.
+- The divider always draws about **25 µA**, negligible next to Bluetooth.
+
+**Calibrating:** measure the cell with a multimeter, type `battery` in the Serial Monitor, and set
+`BATT_CAL` in `src/main.cpp` to *multimeter ÷ reading* (e.g. 3.31 ÷ 3.28 = `1.009`).
+
 ## Status LED
 | LED | Meaning |
 |---|---|
 | Blue, blinking | waiting for a computer to pair/connect |
 | Green | connected, auto-fire OFF |
 | Orange | connected, auto-fire ON |
+| Red flash every second | battery at 20 % or less: charge soon |
 
 ## Build and flash
 The project uses **PlatformIO** (VS Code extension or CLI).
@@ -164,7 +209,8 @@ Monitor says so**, so you can test before soldering anything. Several commands c
 | `press a` / `release a` | hold / let go |
 | `turbo`, `turbo on`, `turbo off` | toggle / set auto-fire |
 | `reset` | release everything |
-| `status` | show firmware version, connection, auto-fire state, reports sent and what is pressed |
+| `status` | show firmware version, connection, auto-fire state, reports sent, what is pressed and the battery |
+| `battery` | read the battery now: cell voltage (mV) and charge % |
 | `help` | list the commands |
 
 Names: `a`, `b`, `x`, `y` (or `1`–`4`), `up`, `down`, `left`, `right`. Example: `press up; press right` = stick diagonally up-right.
@@ -177,12 +223,17 @@ All settings are near the top of the two source files:
 | Auto-fire speed | `TURBO_PERIOD_MS` in `src/main.cpp` | `100` → 10 shots/s (`66` ≈ 15/s, `50` = 20/s) |
 | Debounce time | `DEBOUNCE_MS` in `src/main.cpp` | `20` ms |
 | Bluetooth name | `DEVICE_NAME` in `src/main.cpp` | `ForgeTech Pad Lite` |
-| Button pins | `include/pins.h` | see [Wiring](#wiring) |
+| Button / battery pins | `include/pins.h` | see [Wiring](#wiring) |
+| Battery calibration | `BATT_CAL` in `src/main.cpp` | `1.00` |
+| Low-battery warning level | `BATT_LOW_PCT` in `src/main.cpp` | `20` % |
+| Battery check interval | `BATT_PERIOD_MS` in `src/main.cpp` | `5000` ms |
+| LiFePO4 voltage table | `LFP_MV[]` / `LFP_PCT[]` in `src/main.cpp` | see [Battery](#battery-lifepo4) |
 
-**Adding more buttons (e.g. Start, LB, RB):** wire the new button to the last free pin, **GPIO19**, add it to
-`pins.h` and to the `inputs[]` list in `main.cpp`, then press/release it in `sendState()`.
-In this library's Xbox mode, `BUTTON_5` = LB, `BUTTON_6` = RB, `BUTTON_9` = View/Select, `BUTTON_10` = Menu/Start.
-Note: GPIO19 is the native USB D+ pin (like GPIO18 used for Y), so the board's second USB port ("ESP32-C3 USB") is already out of use; upload through the COM port still works.
+**Adding more buttons (e.g. Start, LB, RB):** every safe GPIO is now in use. The remaining pins are GPIO2/GPIO9
+(boot strapping pins: a button held during power-up stops the board starting normally) and GPIO20/GPIO21 (the
+USB-serial link used for uploading). More buttons would need a different approach, such as several buttons on one
+ADC pin through a resistor ladder, or an I/O expander. In this library's Xbox mode, `BUTTON_5` = LB, `BUTTON_6` = RB,
+`BUTTON_9` = View/Select, `BUTTON_10` = Menu/Start.
 
 ## Troubleshooting
 | Problem | Fix |
@@ -192,17 +243,21 @@ Note: GPIO19 is the native USB D+ pin (like GPIO18 used for Y), so the board's s
 | Mac says "firmware out of date" | Harmless. Forget the device and pair again so the Mac reads the new version. Do not try to update it. |
 | A button does nothing | Check that its second leg goes to GND. Use `status` in the Serial Monitor while pressing it. |
 | Board does not start / stuck in flashing mode | Make sure nothing is wired to GPIO2, GPIO8 or GPIO9. |
-| Auto-fire not working | 1) Flash the latest firmware: the Serial Monitor must show `firmware 1.4` (or newer) at start-up (older versions only fired while A was held). 2) LED must be **orange**. 3) Type `status` twice a second apart: `reports-sent` should climb by about 20 per second while auto-fire runs. 4) Watch button A in `joy.cpl` (Windows): it should blink. |
+| Auto-fire not working | 1) Flash the latest firmware: the Serial Monitor must show `firmware 1.5` (or newer) at start-up (older versions only fired while A was held). 2) LED must be **orange**. 3) Type `status` twice a second apart: `reports-sent` should climb by about 20 per second while auto-fire runs. 4) Watch button A in `joy.cpl` (Windows): it should blink. |
+| Battery shows 100 % all the time | Check the divider: `battery` should show the cell voltage (2500–3650 mV). "not detected" means GPIO4 reads below 1 V: check the 68 kΩ resistors and the wire to GPIO4. |
+| Battery % jumps around | Normal for LiFePO4 in its flat middle range. Fit the optional 100 nF capacitor from GPIO4 to GND. |
+| Battery % wrong compared to a multimeter | Set `BATT_CAL` (see [Battery](#battery-lifepo4)). |
+| Right button does nothing | Right moved to **GPIO19** in firmware 1.5 (GPIO4 is now battery sense). Move the wire. |
 | Upload fails | Use the **COM** USB port; close the Serial Monitor before uploading. |
 
 ## Project files
 ```
 forgetech-pad-lite/
 ├── platformio.ini      build settings and libraries
-├── include/pins.h      which GPIO each button uses
+├── include/pins.h      which GPIO each button and the battery sense use
 ├── src/main.cpp        the firmware
 └── docs/               diagrams used in this README (.png + .svg)
-    └── src/            scripts that generate the diagrams (gen.py, render.js)
+    └── src/            scripts that generate the diagrams (gen.py, wiring.py, render.js)
 ```
 
 ---

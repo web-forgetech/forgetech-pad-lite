@@ -7,17 +7,21 @@
 #define PIN_BTN_B   6
 #define PIN_BTN_X   10
 #define PIN_BTN_Y   18   // native USB D- pin used as GPIO: the "ESP32-C3 USB" port stops working,
-                         // upload/Serial via the CH340K COM port is unaffected. GPIO19 is still free.
+                         // upload/Serial via the CH340K COM port is unaffected.
 
 // Direction buttons (reported as the Xbox LEFT analog stick)
 #define PIN_UP      0
 #define PIN_DOWN    1
 #define PIN_LEFT    3
-#define PIN_RIGHT   4
+#define PIN_RIGHT   19   // native USB D+ pin used as GPIO (moved from GPIO4 to free an ADC pin)
 
 // Turbo button: GPIO7 -> GND (not a strapping pin, safe at boot)
 //   each press = auto-fire on/off (A fires by itself; holding A = steady hold)
 #define PIN_TURBO   7
+
+// Battery sense: LiFePO4 cell (powering the board on 3V3) through a 68k + 68k divider.
+//   Cell + -> 68k -> GPIO4 -> 68k -> GND   (GPIO4 sees half the cell voltage)
+#define PIN_BATT    4    // ADC1_4
 
 // Onboard WS2812 RGB LED
 #define PIN_RGB     8

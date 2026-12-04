@@ -66,7 +66,7 @@ svg("system", 690, 316, "How the controller reaches macOS and Windows", b)
 b = '<rect x="60" y="50" width="560" height="250" rx="70" fill="#F1EFE8" stroke="#444441" stroke-width="1.2"/>'
 b += '<text class="th" x="340" y="82" text-anchor="middle">ForgeTech Pad Lite</text>'
 # direction cluster
-for (cx, cy, lab, gp) in [(190, 125, "Up", "GPIO0"), (190, 235, "Down", "GPIO1"), (135, 180, "Left", "GPIO3"), (245, 180, "Right", "GPIO4")]:
+for (cx, cy, lab, gp) in [(190, 125, "Up", "GPIO0"), (190, 235, "Down", "GPIO1"), (135, 180, "Left", "GPIO3"), (245, 180, "Right", "GPIO19")]:
     b += f'<g class="teal"><circle cx="{cx}" cy="{cy}" r="25" stroke-width="0.8"/><text class="th" x="{cx}" y="{cy-5}" text-anchor="middle" dominant-baseline="central">{lab}</text><text class="ts" x="{cx}" y="{cy+11}" text-anchor="middle" dominant-baseline="central">{gp}</text></g>'
 b += '<text class="ts" x="190" y="184" text-anchor="middle">left stick</text>'
 # action buttons
@@ -76,8 +76,9 @@ for (cx, cy, lab, gp) in [(510, 125, "Y", "GPIO18"), (510, 235, "A", "GPIO5"), (
 b += '<g class="coral"><rect x="300" y="205" width="80" height="34" rx="17" stroke-width="0.8"/><text class="th" x="340" y="217" text-anchor="middle" dominant-baseline="central">Turbo</text><text class="ts" x="340" y="231" text-anchor="middle" dominant-baseline="central">GPIO7</text></g>'
 b += '<circle cx="340" cy="130" r="9" fill="#97C459" stroke="#3B6D11" stroke-width="0.8"/>'
 b += '<text class="ts" x="340" y="160" text-anchor="middle">Status LED (GPIO8)</text>'
+b += '<g class="amber"><rect x="295" y="252" width="90" height="34" rx="6" stroke-width="0.8"/><text class="th" x="340" y="264" text-anchor="middle" dominant-baseline="central">LiFePO4</text><text class="ts" x="340" y="278" text-anchor="middle" dominant-baseline="central">sense GPIO4</text></g>'
 b += ('<text class="ts" x="340" y="330" text-anchor="middle">Direction buttons push the Xbox left stick fully (two at once = diagonal). A, B, X, Y are the Xbox face buttons.</text>'
-      '<text class="ts" x="340" y="348" text-anchor="middle">Turbo turns auto-fire on A on/off. All buttons connect between their GPIO and GND.</text>')
+      '<text class="ts" x="340" y="348" text-anchor="middle">Turbo turns auto-fire on A on/off. The LiFePO4 cell powers the board and is measured on GPIO4.</text>')
 svg("layout", 680, 368, "Controller layout (top view)", b)
 
 # ---------------------------------------------------------------- 3. auto-fire timing
@@ -136,11 +137,12 @@ svg("autofire", 680, 310, "Auto-fire behaviour on button A", b)
 b = ""
 W, X = 300, 190
 steps = [
-    ("gray", "setup()", "pull-ups on, start BLE as Xbox Series X"),
+    ("gray", "setup()", "pull-ups, ADC, start BLE as Xbox Series X"),
     ("teal", "Read buttons", "debounced, 20 ms"),
+    ("amber", "Every 5 s: read battery", "GPIO4, send charge % to host"),
     ("coral", "Turbo pressed?", "toggle auto-fire on/off"),
     ("blue", "Host connected?", "no: blink LED blue, go back"),
-    ("purple", "Work out A, B, stick", "apply auto-fire rule to A"),
+    ("purple", "Work out A, B, X, Y, stick", "apply auto-fire rule to A"),
     ("amber", "Anything changed?", "yes: send one BLE report"),
 ]
 y = 50
@@ -156,4 +158,28 @@ yl = ys[-1] + 25
 b += f'<path d="M{X+W} {yl} H{X+W+50} V{ys[1]+25} H{X+W+6}" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#ar)"/>'
 b += f'<text class="ts" x="{X+W+58}" y="{(yl+ys[1]+25)/2}">every 5 ms</text>'
 svg("firmware-flow", 680, ys[-1] + 80, "What the firmware does (main loop)", b)
+# ---------------------------------------------------------------- 5. power + battery sense
+b = ""
+AM = "#BA7517"
+b += '<g class="amber"><rect x="60" y="110" width="90" height="120" rx="8" stroke-width="0.8"/>'
+b += '<text class="th" x="105" y="160" text-anchor="middle">LiFePO4</text><text class="ts" x="105" y="178" text-anchor="middle">1 cell, 3.2 V</text>'
+b += '<text class="th" x="105" y="128" text-anchor="middle">+</text><text class="th" x="105" y="222" text-anchor="middle">−</text></g>'
+b += '<rect x="540" y="60" width="120" height="270" rx="10" fill="#F1EFE8" stroke="#444441" stroke-width="1"/>'
+b += '<text class="th" x="600" y="50" text-anchor="middle">ESP32-C3 board</text>'
+for y, lab in [(80, "3V3 pin"), (200, "GPIO4 (ADC)"), (310, "GND pin")]:
+    b += f'<circle cx="548" cy="{y}" r="4" fill="#5F5E5A"/><text class="th" x="558" y="{y+5}">{lab}</text>'
+b += f'<path d="M105 110 V80 H544" fill="none" stroke="{AM}" stroke-width="2"/>'
+b += '<path d="M105 230 V310 H544" fill="none" stroke="#5F5E5A" stroke-width="2"/>'
+b += f'<path d="M300 80 V110 M300 170 V215 M300 275 V310" fill="none" stroke="{AM}" stroke-width="2"/>'
+b += f'<path d="M300 200 H544" fill="none" stroke="{AM}" stroke-width="2"/><circle cx="300" cy="200" r="4" fill="{AM}"/>'
+b += '<circle cx="300" cy="80" r="4" fill="#BA7517"/><circle cx="300" cy="310" r="4" fill="#5F5E5A"/>'
+b += '<rect x="290" y="110" width="20" height="60" rx="3" fill="#FFFFFF" stroke="#2C2C2A" stroke-width="1.2"/>'
+b += '<rect x="290" y="215" width="20" height="60" rx="3" fill="#FFFFFF" stroke="#2C2C2A" stroke-width="1.2"/>'
+b += '<text class="th" x="320" y="138">R1 68 kΩ</text><text class="th" x="320" y="243">R2 68 kΩ</text>'
+b += '<text class="ts" x="160" y="72">cell voltage 2.5–3.65 V (also powers the board)</text>'
+b += '<text class="ts" x="330" y="192">half the cell voltage: 1.25–1.83 V</text>'
+b += '<text class="ts" x="160" y="302">GND</text>'
+b += ('<text class="ts" x="340" y="362" text-anchor="middle">The divider draws about 25 µA (3.4 V ÷ 136 kΩ). Optional: 100 nF from GPIO4 to GND steadies the reading.</text>'
+      '<text class="ts" x="340" y="380" text-anchor="middle">Do not use the board’s 5V pin with this cell, and don’t run the pad while the cell is on its charger.</text>')
+svg("battery", 680, 400, "Power and battery sense (LiFePO4 on 3V3)", b)
 print("ok")
