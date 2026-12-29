@@ -143,22 +143,29 @@ very start (on the charger) and the very end (below 3.0 V) are outside the ESP32
 1. Two **68 kΩ** resistors halve the cell voltage (cell + → 68 kΩ → GPIO4 → 68 kΩ → GND), so GPIO4 sees 1.25–1.83 V, inside the ADC's range.
 2. Every 5 seconds the firmware takes **16 readings** with Espressif's calibrated `analogReadMilliVolts()`, averages them and doubles the result.
 3. The voltage is turned into a percentage with a **LiFePO4 table** (below), and sent to the computer as the controller's **battery level**.
-4. The status LED's **colour shows the level** (see [Status LED](#status-led)). At **20 % or less** (3.20 V) it turns **red and flashes** every second: charge soon. Below about 3.0 V (≈10 %) the board is out of spec and may reset or behave oddly.
+4. The status LED's **colour shows the level** (see [Status LED](#status-led)). At **20 % or less** (about 3.26 V) it turns **red and flashes** every second: charge now.
 
 | Cell voltage | Charge (approx.) |
 |---|---|
 | 3.40 V or more | 100 % |
-| 3.35 V | 90 % |
-| 3.30 V | 70 % |
-| 3.26 V | 50 % |
-| 3.22 V | 30 % |
-| 3.20 V | 20 % (LED starts warning) |
-| 3.00 V | 10 % (ESP32-C3 minimum supply) |
-| 2.50 V | 0 % |
+| 3.35 V | 83 % |
+| 3.32 V | 67 % |
+| 3.30 V | 50 % (LED turns yellow below this) |
+| 3.27 V | 33 % |
+| 3.26 V | 17 % (LED red and flashing from 20 %) |
+| 3.25 V or less | **0 %**: recharge |
+
+**Why 0 % is 3.25 V and not 2.5 V:** in testing this pad started **restarting at about 3.25 V** (what a standard LiFePO4
+table calls ~40 %). The most likely cause is that the cell's voltage dips during the short current peaks of Bluetooth
+transmissions and briefly falls below what the ESP32-C3 needs. So the firmware treats 3.25 V as empty: the
+percentage on the computer and the LED now show the charge the pad can actually use.
+
+**Tip to get more run time:** a **470–1000 µF capacitor** across 3V3 and GND, close to the board, can carry the
+Bluetooth current peaks so the voltage dips less. If the restarts stop, you can lower the 0 % point in `LFP_MV[]`.
 
 **Limits to know:**
 - LiFePO4 has a very **flat voltage curve**: between about 80 % and 20 % the voltage barely changes, so the percentage there is only an estimate. Near full and near empty it is reliable.
-- The table is a typical **resting** curve. While Bluetooth is busy the voltage dips slightly, so the reading can show a little lower than the true charge.
+- The table was **set for this pad** (0 % = 3.25 V, where it started restarting). A different cell or wiring can need a different 0 % point.
 - If nothing is connected to GPIO4 (below 1.0 V, e.g. running on USB only), the pad reports **100 %** and gives no warning.
 - **Do not** power the pad from the board's **5V pin** with this cell, and **do not run the pad while the cell is on its charger**: a cell on charge can sit above 3.6 V, the ESP32-C3's maximum supply voltage.
 - The divider always draws about **25 µA**, negligible next to Bluetooth.
@@ -253,7 +260,7 @@ buttons would need a different approach, such as several buttons on one ADC pin 
 | Mac says "firmware out of date" | Harmless. Forget the device and pair again so the Mac reads the new version. Do not try to update it. |
 | A button does nothing | Check that its second leg goes to GND. Use `status` in the Serial Monitor while pressing it. |
 | Board does not start / stuck in flashing mode | Right (GPIO9) or BOOT was held during power-up/RESET. Let go and press RESET. Make sure nothing is wired to GPIO2 or GPIO8. |
-| Auto-fire not working | 1) Flash the latest firmware: the Serial Monitor must show `firmware 1.7` (or newer) at start-up (older versions only fired while A was held). 2) The LED must be **blinking fast** (auto-fire ON). 3) Type `status` twice a second apart: `reports-sent` should climb by about 20 per second while auto-fire runs. 4) Watch button A in `joy.cpl` (Windows): it should blink. |
+| Auto-fire not working | 1) Flash the latest firmware: the Serial Monitor must show `firmware 1.8` (or newer) at start-up (older versions only fired while A was held). 2) The LED must be **blinking fast** (auto-fire ON). 3) Type `status` twice a second apart: `reports-sent` should climb by about 20 per second while auto-fire runs. 4) Watch button A in `joy.cpl` (Windows): it should blink. |
 | Battery shows 100 % all the time | Check the divider: `battery` should show the cell voltage (2500–3650 mV). "not detected" means GPIO4 reads below 1 V: check the 68 kΩ resistors and the wire to GPIO4. |
 | Battery % jumps around | Normal for LiFePO4 in its flat middle range. Fit the optional 100 nF capacitor from GPIO4 to GND. |
 | Battery % wrong compared to a multimeter | Set `BATT_CAL` (see [Battery](#battery-lifepo4)). |

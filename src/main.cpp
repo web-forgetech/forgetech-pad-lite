@@ -8,7 +8,7 @@
 #include "pins.h"
 
 #define DEVICE_NAME "ForgeTech Pad Lite"
-#define FW_VERSION  "1.7"   // 1.7 = LED colour shows battery level; 1.6.1 = battery calibrated (BATT_CAL 0.988); 1.6 = Right on GPIO9; 1.5 = battery sense on GPIO4; 1.4 = X/Y; 1.3 = ForgeTech branding; 1.2 = self-firing auto-fire
+#define FW_VERSION  "1.8"   // 1.8 = 0 % moved to 3.25 V (old 40 %); 1.7 = LED colour shows battery level; 1.6.1 = battery calibrated (BATT_CAL 0.988); 1.6 = Right on GPIO9; 1.5 = battery sense on GPIO4; 1.4 = X/Y; 1.3 = ForgeTech branding; 1.2 = self-firing auto-fire
 BleGamepad gamepad(DEVICE_NAME, "ForgeTech", 100);
 
 const uint8_t  DEBOUNCE_MS     = 20;
@@ -65,12 +65,13 @@ const float    BATT_DIVIDER   = 2.0f;    // 68k + 68k: cell voltage = 2 x GPIO4 
 const float    BATT_CAL       = 0.988f;  // calibrated: meter 3.300 V / firmware 3.339 V. Re-tune: meter / 'battery' reading
 const uint16_t BATT_PERIOD_MS = 5000;    // read every 5 s
 const uint16_t BATT_NONE_MV   = 1000;    // below this nothing is connected (USB power only)
-const uint8_t  BATT_LOW_PCT   = 20;      // LED red + flashing at or below this (20 % = 3.20 V; the ESP32-C3 needs >= 3.0 V)
+const uint8_t  BATT_LOW_PCT   = 20;      // LED red + flashing at or below this (20 % = about 3.26 V)
 
-// Typical LiFePO4 resting voltage -> charge. The curve is flat between ~80 % and ~20 %,
-// so readings there are rough estimates; near full and near empty they are reliable.
-const uint16_t LFP_MV[]  = {3400, 3350, 3320, 3300, 3270, 3260, 3250, 3220, 3200, 3000, 2500};
-const uint8_t  LFP_PCT[] = { 100,   90,   80,   70,   60,   50,   40,   30,   20,   10,    0};
+// LiFePO4 voltage -> usable charge for THIS pad. 0 % is set at 3.25 V (the old 40 % point), because below
+// that the board was seen restarting (most likely the voltage dips too low during Bluetooth current peaks).
+// The curve is flat in the middle, so readings there are estimates; near full and near empty they are reliable.
+const uint16_t LFP_MV[]  = {3400, 3350, 3320, 3300, 3270, 3260, 3250};
+const uint8_t  LFP_PCT[] = { 100,   83,   67,   50,   33,   17,    0};
 
 uint16_t battMv = 0;        // last cell voltage (mV), 0 = not read yet
 uint8_t  battPct = 100;
