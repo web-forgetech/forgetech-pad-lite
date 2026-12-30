@@ -18,7 +18,7 @@
 
 // Turbo button: GPIO7 -> GND (not a strapping pin, safe at boot)
 //   first press = auto-fire on (A fires by itself; holding A = steady hold),
-//   further presses cycle the rate 10 -> 10.5 -> 9.5 -> 9 -> 8 -> 7 -> 6 shots/s -> OFF;
+//   further presses cycle the rate 8.5 -> 10 -> 10.5 -> 11 ... -> 14 -> 15 shots/s -> OFF;
 //   pressing X also turns it off
 #define PIN_TURBO   7
 

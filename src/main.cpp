@@ -8,14 +8,15 @@
 #include "pins.h"
 
 #define DEVICE_NAME "ForgeTech Pad Lite"
-#define FW_VERSION  "2.1"   // 2.1 = X (not B) stops auto-fire, B is a normal button again; 2.0 = turbo cycle ends with OFF, B stops auto-fire for good (turbo button ignored while B is held); 1.9 = turbo button cycles fire rate 10/10.5/9.5/9/8/7/6 per s, B stops auto-fire; 1.8 = 0 % moved to 3.25 V (old 40 %); 1.7 = LED colour shows battery level; 1.6.1 = battery calibrated (BATT_CAL 0.988); 1.6 = Right on GPIO9; 1.5 = battery sense on GPIO4; 1.4 = X/Y; 1.3 = ForgeTech branding; 1.2 = self-firing auto-fire
+#define FW_VERSION  "2.2"   // 2.2 = turbo cycle 8.5, 10, 10.5 ... 14, 15 Hz, off; 2.1 = X (not B) stops auto-fire, B is a normal button again; 2.0 = turbo cycle ends with OFF, B stops auto-fire for good (turbo button ignored while B is held); 1.9 = turbo button cycles fire rate 10/10.5/9.5/9/8/7/6 per s, B stops auto-fire; 1.8 = 0 % moved to 3.25 V (old 40 %); 1.7 = LED colour shows battery level; 1.6.1 = battery calibrated (BATT_CAL 0.988); 1.6 = Right on GPIO9; 1.5 = battery sense on GPIO4; 1.4 = X/Y; 1.3 = ForgeTech branding; 1.2 = self-firing auto-fire
 BleGamepad gamepad(DEVICE_NAME, "ForgeTech", 100);
 
 const uint8_t  DEBOUNCE_MS     = 20;
 const uint16_t TAP_MS          = 150;
 const uint32_t TURBO_PERIOD_US = 100000;   // auto-fire on A, base rate: 10 shots per second (50 ms on / 50 ms off)
 // Each turbo press steps through these rates (% change from the base rate), then starts again at the first
-const int8_t   TURBO_RATE_PCT[] = {0, 5, -5, -10, -20, -30, -40};   // 10, 10.5, 9.5, 9, 8, 7, 6 shots per second
+const int8_t   TURBO_RATE_PCT[] = {-15, 0, 5, 10, 15, 20, 25, 30, 35, 40, 50};
+//                                 8.5, 10, 10.5, 11, 11.5, 12, 12.5, 13, 13.5, 14, 15 shots per second
 const uint8_t  NUM_TURBO_RATES  = sizeof(TURBO_RATE_PCT) / sizeof(TURBO_RATE_PCT[0]);
 
 // Active-low button (pin to GND, internal pull-up) with debounce
@@ -186,7 +187,7 @@ void printHelp() {
     "  press <name>         hold\n"
     "  release <name>       let go\n"
     "  turbo [on|off]       auto-fire: A fires by itself; hold A = steady hold\n"
-    "                       (no argument = turbo button: 10, 10.5, 9.5, 9, 8, 7, 6 /s, off; X stops it)\n"
+    "                       (no argument = turbo button: 8.5, 10, 10.5 ... 14, 15 /s, off; X stops it)\n"
     "  reset                release everything\n"
     "  status               show what is pressed\n"
     "  battery              show battery voltage and charge\n"
@@ -300,7 +301,7 @@ void loop() {
   // If the user presses and holds A, auto-fire pauses and A is held steadily until released;
   // after release, auto-fire continues until it is turned off (X, or the turbo cycle's OFF step).
   // Pressing X turns auto-fire OFF: A is released in its own report first, then X is sent as pressed.
-  // It stays off until the turbo button is pressed again (which starts again at 10 shots/s).
+  // It stays off until the turbo button is pressed again (which starts again at 8.5 shots/s).
   if (turbo && isPressed(inputs[X])) {
     setTurbo(false, 0, "X pressed");
     bool a = isPressed(inputs[A]);
