@@ -8,7 +8,7 @@
 #include "pins.h"
 
 #define DEVICE_NAME "ForgeTech Pad Lite"
-#define FW_VERSION  "2.3"   // 2.3 = turbo cycle 13.5 Hz, 8.5 Hz, off; 2.2 = turbo cycle 8.5, 10, 10.5 ... 14, 15 Hz, off; 2.1 = X (not B) stops auto-fire, B is a normal button again; 2.0 = turbo cycle ends with OFF, B stops auto-fire for good (turbo button ignored while B is held); 1.9 = turbo button cycles fire rate 10/10.5/9.5/9/8/7/6 per s, B stops auto-fire; 1.8 = 0 % moved to 3.25 V (old 40 %); 1.7 = LED colour shows battery level; 1.6.1 = battery calibrated (BATT_CAL 0.988); 1.6 = Right on GPIO9; 1.5 = battery sense on GPIO4; 1.4 = X/Y; 1.3 = ForgeTech branding; 1.2 = self-firing auto-fire
+#define FW_VERSION  "2.4"   // 2.4 = battery 100 % at 3.32 V; 2.3 = turbo cycle 13.5 Hz, 8.5 Hz, off; 2.2 = turbo cycle 8.5, 10, 10.5 ... 14, 15 Hz, off; 2.1 = X (not B) stops auto-fire, B is a normal button again; 2.0 = turbo cycle ends with OFF, B stops auto-fire for good (turbo button ignored while B is held); 1.9 = turbo button cycles fire rate 10/10.5/9.5/9/8/7/6 per s, B stops auto-fire; 1.8 = 0 % moved to 3.25 V (old 40 %); 1.7 = LED colour shows battery level; 1.6.1 = battery calibrated (BATT_CAL 0.988); 1.6 = Right on GPIO9; 1.5 = battery sense on GPIO4; 1.4 = X/Y; 1.3 = ForgeTech branding; 1.2 = self-firing auto-fire
 BleGamepad gamepad(DEVICE_NAME, "ForgeTech", 100);
 
 const uint8_t  DEBOUNCE_MS     = 20;
@@ -90,11 +90,12 @@ const uint16_t BATT_PERIOD_MS = 5000;    // read every 5 s
 const uint16_t BATT_NONE_MV   = 1000;    // below this nothing is connected (USB power only)
 const uint8_t  BATT_LOW_PCT   = 20;      // LED red + flashing at or below this (20 % = about 3.26 V)
 
-// LiFePO4 voltage -> usable charge for THIS pad. 0 % is set at 3.25 V (the old 40 % point), because below
-// that the board was seen restarting (most likely the voltage dips too low during Bluetooth current peaks).
+// LiFePO4 voltage -> usable charge for THIS pad, measured while running (Bluetooth on):
+//   100 % = 3.32 V: a fully charged cell reads about this once the pad is running.
+//     0 % = 3.25 V: below this the board was seen restarting (voltage dips during Bluetooth current peaks).
 // The curve is flat in the middle, so readings there are estimates; near full and near empty they are reliable.
-const uint16_t LFP_MV[]  = {3400, 3350, 3320, 3300, 3270, 3260, 3250};
-const uint8_t  LFP_PCT[] = { 100,   83,   67,   50,   33,   17,    0};
+const uint16_t LFP_MV[]  = {3320, 3300, 3270, 3260, 3250};
+const uint8_t  LFP_PCT[] = { 100,   75,   49,   25,    0};
 
 uint16_t battMv = 0;        // last cell voltage (mV), 0 = not read yet
 uint8_t  battPct = 100;

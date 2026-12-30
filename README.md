@@ -144,17 +144,19 @@ very start (on the charger) and the very end (below 3.0 V) are outside the ESP32
 1. Two **68 kΩ** resistors halve the cell voltage (cell + → 68 kΩ → GPIO4 → 68 kΩ → GND), so GPIO4 sees 1.25–1.83 V, inside the ADC's range.
 2. Every 5 seconds the firmware takes **16 readings** with Espressif's calibrated `analogReadMilliVolts()`, averages them and doubles the result.
 3. The voltage is turned into a percentage with a **LiFePO4 table** (below), and sent to the computer as the controller's **battery level**.
-4. The status LED's **colour shows the level** (see [Status LED](#status-led)). At **20 % or less** (about 3.26 V) it turns **red and flashes** every second: charge now.
+4. The status LED's **colour shows the level** (see [Status LED](#status-led)). At **20 % or less** (about 3.258 V) it turns **red and flashes** every second: charge now.
 
 | Cell voltage | Charge (approx.) |
 |---|---|
-| 3.40 V or more | 100 % |
-| 3.35 V | 83 % |
-| 3.32 V | 67 % |
-| 3.30 V | 50 % (LED turns yellow below this) |
-| 3.27 V | 33 % |
-| 3.26 V | 17 % (LED red and flashing from 20 %) |
+| 3.32 V or more | **100 %** (fully charged, pad running) |
+| 3.30 V | 75 % |
+| 3.27 V | 49 % (LED turns yellow at 50 % and below) |
+| 3.26 V | 25 % (LED red and flashing from 20 %) |
 | 3.25 V or less | **0 %**: recharge |
+
+**Why 100 % is 3.32 V:** a LiFePO4 cell reads well above 3.4 V straight off the charger, but once the pad is running
+with Bluetooth on, a fully charged cell settles at about **3.32 V**. Counting 100 % from 3.40 V made a full cell show
+under 50 % (yellow LED), so the scale now runs from 3.25 V (0 %) to 3.32 V (100 %): a window of only **70 mV**.
 
 **Why 0 % is 3.25 V and not 2.5 V:** in testing this pad started **restarting at about 3.25 V** (what a standard LiFePO4
 table calls ~40 %). The most likely cause is that the cell's voltage dips during the short current peaks of Bluetooth
