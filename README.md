@@ -33,7 +33,7 @@ Parallels at the same time.**
 - **Xbox controller emulation** (XInput, Series X profile): recognised natively by macOS, Windows and Linux.
 - **Works inside Parallels**: pair once with the Mac, Windows gets it automatically as a *Virtual Xbox Controller*.
 - **Direction buttons act as the left analog stick** (full tilt, proper diagonals).
-- **Turbo / auto-fire on A**: A fires by itself at 8.5–15 presses a second (11 rates, chosen with the Turbo button); hold A to override with a steady press.
+- **Turbo / auto-fire on A**: A fires by itself at 13.5 or 8.5 presses a second (chosen with the Turbo button); hold A to override with a steady press.
 - **Battery powered (LiFePO4)** with **battery level shown on the Mac / Windows**, measured on GPIO4.
 - **RGB status LED** whose **colour shows the battery level** (green / yellow / red), plus pairing and auto-fire state.
 - **Debounced inputs** (20 ms) so one press is always one press.
@@ -122,11 +122,11 @@ not a real Xbox controller. Its firmware is changed only by flashing from Platfo
 | Situation | What A does |
 |---|---|
 | Turbo OFF (LED steady) | Normal button: pressed while you hold it |
-| Turbo ON (LED blinking fast), A not touched | **Fires by itself**, starting at 8.5 presses per second (half of each period pressed, half released) |
+| Turbo ON (LED blinking fast), A not touched | **Fires by itself**, starting at 13.5 presses per second (half of each period pressed, half released) |
 | Turbo ON, you press and **hold A** | Auto-fire pauses, A is **held steadily** for as long as you hold it |
 | You release A (Turbo still ON) | Auto-fire **continues** |
-| Press Turbo again (Turbo ON) | Next fire rate: 8.5 → 10 → 10.5 → 11 → 11.5 → 12 → 12.5 → 13 → 13.5 → 14 → 15 shots/s → **OFF** (next press starts again at 8.5) |
-| Press **X** (Turbo ON) | Auto-fire turns **OFF** (A is released first, then X is sent), LED steady again. It stays off until Turbo is pressed again (starts at 8.5). Turbo presses while X is held are ignored |
+| Press Turbo again (Turbo ON) | Next fire rate: 13.5 → 8.5 shots/s → **OFF** (next press starts again at 13.5) |
+| Press **X** (Turbo ON) | Auto-fire turns **OFF** (A is released first, then X is sent), LED steady again. It stays off until Turbo is pressed again (starts at 13.5). Turbo presses while X is held are ignored |
 
 - Auto-fire works only on **A**. B, X, Y and the stick are never auto-fired.
 - Auto-fire is always **OFF after a restart**.
@@ -226,7 +226,7 @@ Monitor says so**, so you can test before soldering anything. Several commands c
 |---|---|
 | `a`, `up`, `left 500` … | short press (150 ms, or the number of ms you give) |
 | `press a` / `release a` | hold / let go |
-| `turbo`, `turbo on`, `turbo off` | same as the Turbo button (on / next rate / off) / on at 8.5 shots/s / off |
+| `turbo`, `turbo on`, `turbo off` | same as the Turbo button (on / next rate / off) / on at 13.5 shots/s / off |
 | `reset` | release everything |
 | `status` | show firmware version, connection, auto-fire state, reports sent, what is pressed and the battery |
 | `battery` | read the battery now: cell voltage (mV) and charge % |
@@ -240,7 +240,7 @@ All settings are near the top of the two source files:
 | What | Where | Default |
 |---|---|---|
 | Auto-fire speed | `TURBO_PERIOD_US` in `src/main.cpp` | `100000` → 10 shots/s (`66667` ≈ 15/s, `50000` = 20/s) |
-| Auto-fire rate steps | `TURBO_RATE_PCT` in `src/main.cpp` | `{-15, 0, 5, 10, 15, 20, 25, 30, 35, 40, 50}` (% change from the 10 shots/s base rate: 8.5 … 15 shots/s) |
+| Auto-fire rate steps | `TURBO_RATE_PCT` in `src/main.cpp` | `{35, -15}` (% change from the 10 shots/s base rate: 13.5, 8.5 shots/s) |
 | Debounce time | `DEBOUNCE_MS` in `src/main.cpp` | `20` ms |
 | Bluetooth name | `DEVICE_NAME` in `src/main.cpp` | `ForgeTech Pad Lite` |
 | Button / battery pins | `include/pins.h` | see [Wiring](#wiring) |
