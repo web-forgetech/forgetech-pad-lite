@@ -17,7 +17,9 @@
                          // Don't hold Right while pressing RESET or powering on, or the board starts in flash mode.
 
 // Turbo button: GPIO7 -> GND (not a strapping pin, safe at boot)
-//   each press = auto-fire on/off (A fires by itself; holding A = steady hold)
+//   first press = auto-fire on (A fires by itself; holding A = steady hold),
+//   further presses cycle the rate 10 -> 10.5 -> 9.5 -> 9 -> 8 -> 7 -> 6 shots/s -> OFF;
+//   pressing X also turns it off
 #define PIN_TURBO   7
 
 // Battery sense: LiFePO4 cell (powering the board on 3V3) through a 68k + 68k divider.

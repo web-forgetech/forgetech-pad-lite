@@ -8,12 +8,15 @@
 #include "pins.h"
 
 #define DEVICE_NAME "ForgeTech Pad Lite"
-#define FW_VERSION  "1.8"   // 1.8 = 0 % moved to 3.25 V (old 40 %); 1.7 = LED colour shows battery level; 1.6.1 = battery calibrated (BATT_CAL 0.988); 1.6 = Right on GPIO9; 1.5 = battery sense on GPIO4; 1.4 = X/Y; 1.3 = ForgeTech branding; 1.2 = self-firing auto-fire
+#define FW_VERSION  "2.1"   // 2.1 = X (not B) stops auto-fire, B is a normal button again; 2.0 = turbo cycle ends with OFF, B stops auto-fire for good (turbo button ignored while B is held); 1.9 = turbo button cycles fire rate 10/10.5/9.5/9/8/7/6 per s, B stops auto-fire; 1.8 = 0 % moved to 3.25 V (old 40 %); 1.7 = LED colour shows battery level; 1.6.1 = battery calibrated (BATT_CAL 0.988); 1.6 = Right on GPIO9; 1.5 = battery sense on GPIO4; 1.4 = X/Y; 1.3 = ForgeTech branding; 1.2 = self-firing auto-fire
 BleGamepad gamepad(DEVICE_NAME, "ForgeTech", 100);
 
 const uint8_t  DEBOUNCE_MS     = 20;
 const uint16_t TAP_MS          = 150;
-const uint16_t TURBO_PERIOD_MS = 100;   // auto-fire on A: 10 shots per second (50 ms on / 50 ms off)
+const uint32_t TURBO_PERIOD_US = 100000;   // auto-fire on A, base rate: 10 shots per second (50 ms on / 50 ms off)
+// Each turbo press steps through these rates (% change from the base rate), then starts again at the first
+const int8_t   TURBO_RATE_PCT[] = {0, 5, -5, -10, -20, -30, -40};   // 10, 10.5, 9.5, 9, 8, 7, 6 shots per second
+const uint8_t  NUM_TURBO_RATES  = sizeof(TURBO_RATE_PCT) / sizeof(TURBO_RATE_PCT[0]);
 
 // Active-low button (pin to GND, internal pull-up) with debounce
 struct Debounced {
@@ -38,6 +41,9 @@ enum { A = 0, B, X, Y, UP, DOWN, LEFT, RIGHT };
 
 Debounced turboBtn = {PIN_TURBO};
 bool turbo = false;
+uint8_t  turboRate = 0;                    // index into TURBO_RATE_PCT
+uint32_t turboPeriodUs = TURBO_PERIOD_US;  // current auto-fire period
+uint32_t turboStartUs = 0;                 // fire phase is counted from here, so A fires right after each change
 
 // Physical pin OR serial; unwired pins float HIGH (pull-up) and read as released
 bool isPressed(const Input& in) {
@@ -52,10 +58,27 @@ int findInput(const char* s) {
   return (n >= 1 && n <= NUM_BTN) ? n - 1 : -1;
 }
 
-void setTurbo(bool on) {
+void printTurbo() {
+  if (!turbo) { Serial.println("auto-fire OFF"); return; }
+  Serial.printf("auto-fire ON  %+d %%  (%.2f shots/s)%s\n", TURBO_RATE_PCT[turboRate], 1e6f / turboPeriodUs,
+                gamepad.isConnected() ? "" : " (starts firing once a computer is connected)");
+}
+
+// why = what changed it, printed so the Serial Monitor shows e.g. "[X pressed] auto-fire OFF"
+void setTurbo(bool on, uint8_t rate, const char* why) {
   turbo = on;
-  Serial.printf("auto-fire %s%s\n", on ? "ON" : "OFF",
-                on && !gamepad.isConnected() ? " (starts firing once a computer is connected)" : "");
+  turboRate = rate;
+  turboPeriodUs = TURBO_PERIOD_US * 100 / (100 + TURBO_RATE_PCT[rate]);   // +5 % rate -> period / 1.05
+  turboStartUs = micros();
+  Serial.printf("[%s] ", why);
+  printTurbo();
+}
+
+// Turbo button: OFF -> base rate -> next rate in TURBO_RATE_PCT ... -> after the last one, OFF again
+void turboPressed(const char* why) {
+  if (!turbo) setTurbo(true, 0, why);
+  else if (turboRate + 1 < NUM_TURBO_RATES) setTurbo(true, turboRate + 1, why);
+  else setTurbo(false, 0, why);
 }
 
 uint32_t reportsSent = 0;   // shown by 'status' - should climb ~20/s while auto-fire is running
@@ -162,7 +185,8 @@ void printHelp() {
     "  <name> [ms]          tap, e.g. 'a' or 'up 500' (default 150 ms)\n"
     "  press <name>         hold\n"
     "  release <name>       let go\n"
-    "  turbo [on|off]       auto-fire: A fires by itself; hold A = steady hold (no argument = toggle)\n"
+    "  turbo [on|off]       auto-fire: A fires by itself; hold A = steady hold\n"
+    "                       (no argument = turbo button: 10, 10.5, 9.5, 9, 8, 7, 6 /s, off; X stops it)\n"
     "  reset                release everything\n"
     "  status               show what is pressed\n"
     "  battery              show battery voltage and charge\n"
@@ -171,8 +195,10 @@ void printHelp() {
 }
 
 void printStatus() {
-  Serial.printf("fw=%s  connected=%s  auto-fire=%s  reports-sent=%lu  pressed:", FW_VERSION,
-                gamepad.isConnected() ? "yes" : "no", turbo ? "on" : "off", (unsigned long)reportsSent);
+  Serial.printf("fw=%s  connected=%s  reports-sent=%lu  ", FW_VERSION,
+                gamepad.isConnected() ? "yes" : "no", (unsigned long)reportsSent);
+  printTurbo();
+  Serial.print("pressed:");
   for (uint8_t i = 0; i < NUM_IN; i++) if (isPressed(inputs[i])) Serial.printf(" %s", inputs[i].name);
   Serial.println();
   printBattery();
@@ -190,9 +216,9 @@ void handleCommand(char* line) {
   else if (!strcasecmp(cmd, "status")) printStatus();
   else if (!strcasecmp(cmd, "battery")) { readBattery(); printBattery(); }
   else if (!strcasecmp(cmd, "turbo")) {
-    if (!a1) setTurbo(!turbo);
-    else if (!strcasecmp(a1, "on")) setTurbo(true);
-    else if (!strcasecmp(a1, "off")) setTurbo(false);
+    if (!a1) turboPressed("serial");
+    else if (!strcasecmp(a1, "on")) setTurbo(true, 0, "serial");
+    else if (!strcasecmp(a1, "off")) setTurbo(false, 0, "serial");
     else Serial.println("? use: turbo, turbo on, turbo off");
   }
   else if (!strcasecmp(cmd, "reset")) {
@@ -249,10 +275,15 @@ void setup() {
 void loop() {
   pollSerial();  // works even before a host connects
 
-  // Read all buttons (debounced); turbo button toggles auto-fire on each press
+  // Read all buttons (debounced); each turbo press switches auto-fire on / to the next rate / off.
+  // While X is held the turbo button is ignored, so X stopping auto-fire can't be undone by a turbo
+  // press at the same moment.
   for (Input& in : inputs) in.btn.update();
   bool turboWasDown = turboBtn.stable;
-  if (turboBtn.update() && !turboWasDown) setTurbo(!turbo);
+  if (turboBtn.update() && !turboWasDown) {
+    if (isPressed(inputs[X])) Serial.println("[turbo button] ignored while X is held");
+    else turboPressed("turbo button");
+  }
 
   static uint32_t lastBatt = 0;
   if (millis() - lastBatt >= BATT_PERIOD_MS) { lastBatt = millis(); readBattery(); }
@@ -267,8 +298,15 @@ void loop() {
 
   // Auto-fire ON: A fires by itself (pressed in the first half of each period), no need to hold it.
   // If the user presses and holds A, auto-fire pauses and A is held steadily until released;
-  // after release, auto-fire continues until the turbo button turns it off.
-  bool firePhase = (millis() % TURBO_PERIOD_MS) < TURBO_PERIOD_MS / 2;
+  // after release, auto-fire continues until it is turned off (X, or the turbo cycle's OFF step).
+  // Pressing X turns auto-fire OFF: A is released in its own report first, then X is sent as pressed.
+  // It stays off until the turbo button is pressed again (which starts again at 10 shots/s).
+  if (turbo && isPressed(inputs[X])) {
+    setTurbo(false, 0, "X pressed");
+    bool a = isPressed(inputs[A]);
+    if (a != inputs[A].state) { inputs[A].state = a; sendState(); }
+  }
+  bool firePhase = ((micros() - turboStartUs) % turboPeriodUs) < turboPeriodUs / 2;
 
   for (uint8_t i = 0; i < NUM_IN; i++) {
     bool p = isPressed(inputs[i]);

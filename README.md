@@ -63,7 +63,7 @@ The buttons need no resistors: the ESP32's internal pull-up resistors are used.
 | B | Xbox **B** |
 | X | Xbox **X** |
 | Y | Xbox **Y** |
-| Turbo | Not sent to the computer: switches auto-fire on A on/off |
+| Turbo | Not sent to the computer: switches auto-fire on A on, further presses change its rate |
 
 ## Wiring
 ![Button pinout](docs/wiring.png)
@@ -105,7 +105,7 @@ pin reads LOW = pressed.
    built-in Xbox support.
 2. **Read buttons:** every 5 ms each pin is read. A change only counts once the pin has been stable for 20 ms (debounce).
    Every 5 seconds the battery is measured as well (see [Battery](#battery-lifepo4)).
-3. **Turbo button:** each press toggles auto-fire on or off.
+3. **Turbo button:** the first press turns auto-fire on; further presses cycle its rate and finally turn it off (see [Auto-fire](#auto-fire-turbo)).
 4. **Connected?** Until a computer connects, the LED blinks blue and nothing is sent.
 5. **Work out the controller state:**
    - A, B, X, Y become Xbox buttons 1–4 (the library maps them to Xbox A, B, X, Y). When auto-fire is ON, A follows the auto-fire rule below.
@@ -125,7 +125,8 @@ not a real Xbox controller. Its firmware is changed only by flashing from Platfo
 | Turbo ON (LED blinking fast), A not touched | **Fires by itself**: 10 presses per second (50 ms pressed / 50 ms released) |
 | Turbo ON, you press and **hold A** | Auto-fire pauses, A is **held steadily** for as long as you hold it |
 | You release A (Turbo still ON) | Auto-fire **continues** |
-| Press Turbo again | Auto-fire **stops**, LED steady again |
+| Press Turbo again (Turbo ON) | Next fire rate: 10 → 10.5 → 9.5 → 9 → 8 → 7 → 6 shots/s → **OFF** (next press starts again at 10) |
+| Press **X** (Turbo ON) | Auto-fire turns **OFF** (A is released first, then X is sent), LED steady again. It stays off until Turbo is pressed again (starts at 10). Turbo presses while X is held are ignored |
 
 - Auto-fire works only on **A**. B, X, Y and the stick are never auto-fired.
 - Auto-fire is always **OFF after a restart**.
@@ -225,7 +226,7 @@ Monitor says so**, so you can test before soldering anything. Several commands c
 |---|---|
 | `a`, `up`, `left 500` … | short press (150 ms, or the number of ms you give) |
 | `press a` / `release a` | hold / let go |
-| `turbo`, `turbo on`, `turbo off` | toggle / set auto-fire |
+| `turbo`, `turbo on`, `turbo off` | same as the Turbo button (on / next rate / off) / on at 10 shots/s / off |
 | `reset` | release everything |
 | `status` | show firmware version, connection, auto-fire state, reports sent, what is pressed and the battery |
 | `battery` | read the battery now: cell voltage (mV) and charge % |
@@ -238,7 +239,8 @@ All settings are near the top of the two source files:
 
 | What | Where | Default |
 |---|---|---|
-| Auto-fire speed | `TURBO_PERIOD_MS` in `src/main.cpp` | `100` → 10 shots/s (`66` ≈ 15/s, `50` = 20/s) |
+| Auto-fire speed | `TURBO_PERIOD_US` in `src/main.cpp` | `100000` → 10 shots/s (`66667` ≈ 15/s, `50000` = 20/s) |
+| Auto-fire rate steps | `TURBO_RATE_PCT` in `src/main.cpp` | `{0, 5, -5, -10, -20, -30, -40}` (% change from the base rate) |
 | Debounce time | `DEBOUNCE_MS` in `src/main.cpp` | `20` ms |
 | Bluetooth name | `DEVICE_NAME` in `src/main.cpp` | `ForgeTech Pad Lite` |
 | Button / battery pins | `include/pins.h` | see [Wiring](#wiring) |
@@ -260,7 +262,7 @@ buttons would need a different approach, such as several buttons on one ADC pin 
 | Mac says "firmware out of date" | Harmless. Forget the device and pair again so the Mac reads the new version. Do not try to update it. |
 | A button does nothing | Check that its second leg goes to GND. Use `status` in the Serial Monitor while pressing it. |
 | Board does not start / stuck in flashing mode | Right (GPIO9) or BOOT was held during power-up/RESET. Let go and press RESET. Make sure nothing is wired to GPIO2 or GPIO8. |
-| Auto-fire not working | 1) Flash the latest firmware: the Serial Monitor must show `firmware 1.8` (or newer) at start-up (older versions only fired while A was held). 2) The LED must be **blinking fast** (auto-fire ON). 3) Type `status` twice a second apart: `reports-sent` should climb by about 20 per second while auto-fire runs. 4) Watch button A in `joy.cpl` (Windows): it should blink. |
+| Auto-fire not working | 1) Flash the latest firmware: the Serial Monitor must show `firmware 2.0` (or newer) at start-up (older versions only fired while A was held). 2) The LED must be **blinking fast** (auto-fire ON). 3) Type `status` twice a second apart: `reports-sent` should climb by about 20 per second while auto-fire runs. 4) Watch button A in `joy.cpl` (Windows): it should blink. |
 | Battery shows 100 % all the time | Check the divider: `battery` should show the cell voltage (2500–3650 mV). "not detected" means GPIO4 reads below 1 V: check the 68 kΩ resistors and the wire to GPIO4. |
 | Battery % jumps around | Normal for LiFePO4 in its flat middle range. Fit the optional 100 nF capacitor from GPIO4 to GND. |
 | Battery % wrong compared to a multimeter | Set `BATT_CAL` (see [Battery](#battery-lifepo4)). |
